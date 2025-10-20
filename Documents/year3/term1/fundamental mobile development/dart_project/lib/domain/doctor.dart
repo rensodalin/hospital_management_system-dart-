@@ -32,6 +32,40 @@ class Doctor extends Person {
         'availableDays': availableDays,
       };
 
+  factory Doctor.fromJson(Map<String, dynamic> json) {
+    // specialization stored as 'EnumName.value' or just value
+    final specString = json['specialization'] as String;
+    DoctorSpecialization spec;
+    try {
+      spec = DoctorSpecialization.values.firstWhere((e) =>
+          e.toString() == specString ||
+          e.toString().split('.').last == specString);
+    } catch (_) {
+      spec = DoctorSpecialization.generalMedicine;
+    }
+
+    final quals = (json['qualifications'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+    final days = (json['availableDays'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+
+    return Doctor(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      age: (json['age'] as num).toInt(),
+      gender: json['gender'] as String,
+      phone: json['phone'] as String,
+      specialization: spec,
+      qualifications: quals,
+      consultationFee: (json['consultationFee'] as num).toDouble(),
+      availableDays: days,
+    );
+  }
+
   @override
   String toString() {
     return '''

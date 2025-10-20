@@ -32,6 +32,31 @@ class Appointment {
         'prescription': prescription,
       };
 
+  factory Appointment.fromJson(Map<String, dynamic> json) {
+    AppointmentStatus status;
+    final statusString = json['status'] as String?;
+    try {
+      status = AppointmentStatus.values.firstWhere((e) =>
+          e.toString() == statusString ||
+          e.toString().split('.').last == statusString);
+    } catch (_) {
+      status = AppointmentStatus.scheduled;
+    }
+
+    final dt = DateTime.parse(json['dateTime'] as String);
+
+    return Appointment(
+      id: json['id'] as String,
+      patientId: json['patientId'] as String,
+      doctorId: json['doctorId'] as String,
+      dateTime: dt,
+      status: status,
+      reason: json['reason'] as String,
+      diagnosis: json['diagnosis'] as String?,
+      prescription: json['prescription'] as String?,
+    );
+  }
+
   @override
   String toString() => '''
 Appointment Details:

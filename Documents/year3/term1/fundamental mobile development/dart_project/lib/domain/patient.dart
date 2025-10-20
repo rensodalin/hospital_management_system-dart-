@@ -36,6 +36,39 @@ class Patient extends Person {
         'registrationDate': registrationDate.toIso8601String(),
       };
 
+  factory Patient.fromJson(Map<String, dynamic> json) {
+    PatientStatus status;
+    final statusString = json['status'] as String?;
+    try {
+      status = PatientStatus.values.firstWhere((e) =>
+          e.toString() == statusString ||
+          e.toString().split('.').last == statusString);
+    } catch (_) {
+      status = PatientStatus.active;
+    }
+
+    final medHist = (json['medicalHistory'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+    final regDate = json['registrationDate'] != null
+        ? DateTime.parse(json['registrationDate'] as String)
+        : DateTime.now();
+
+    return Patient(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      age: (json['age'] as num).toInt(),
+      gender: json['gender'] as String,
+      phone: json['phone'] as String,
+      address: json['address'] as String,
+      bloodGroup: json['bloodGroup'] as String,
+      medicalHistory: medHist,
+      status: status,
+      registrationDate: regDate,
+    );
+  }
+
   @override
   String toString() {
     return '''

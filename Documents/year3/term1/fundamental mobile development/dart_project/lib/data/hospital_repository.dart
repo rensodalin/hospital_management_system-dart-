@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:convert';
+
 import '../domain/doctor.dart';
 import '../domain/patient.dart';
 import '../domain/appointment.dart';
@@ -8,12 +11,31 @@ class HospitalRepository {
   final List<Patient> _patients = [];
   final List<Appointment> _appointments = [];
 
+  // data folder and file names
+  final Directory _dataDir = Directory('data');
+  final String _doctorsFile = 'data/doctors.json';
+  final String _patientsFile = 'data/patients.json';
+  final String _appointmentsFile = 'data/appointments.json';
+
+  HospitalRepository() {
+    // ensure data directory exists and load any saved data
+    if (!_dataDir.existsSync()) {
+      _dataDir.createSync(recursive: true);
+    }
+    try {
+      loadAll();
+    } catch (e) {
+      // ignore load errors for demo
+    }
+  }
+
   // --- Doctor Operations ---
   void addDoctor(Doctor doctor) {
     if (_doctors.any((d) => d.id == doctor.id)) {
       throw Exception('Doctor with ID ${doctor.id} already exists');
     }
     _doctors.add(doctor);
+    saveDoctors();
   }
 
   void updateDoctor(Doctor doctor) {
@@ -22,6 +44,7 @@ class HospitalRepository {
       throw Exception('Doctor with ID ${doctor.id} not found');
     }
     _doctors[index] = doctor;
+    saveDoctors();
   }
 
   void removeDoctor(String id) {
@@ -34,6 +57,7 @@ class HospitalRepository {
       throw Exception('Doctor with ID $id not found');
     }
     _doctors.removeWhere((d) => d.id == id);
+    saveDoctors();
   }
 
   Doctor? getDoctorById(String id) {
@@ -56,6 +80,7 @@ class HospitalRepository {
       throw Exception('Patient with ID ${patient.id} already exists');
     }
     _patients.add(patient);
+    savePatients();
   }
 
   void updatePatient(Patient patient) {
@@ -64,6 +89,7 @@ class HospitalRepository {
       throw Exception('Patient with ID ${patient.id} not found');
     }
     _patients[index] = patient;
+    savePatients();
   }
 
   void removePatient(String id) {
@@ -76,6 +102,7 @@ class HospitalRepository {
       throw Exception('Patient with ID $id not found');
     }
     _patients.removeWhere((p) => p.id == id);
+    savePatients();
   }
 
   Patient? getPatientById(String id) {
@@ -107,9 +134,13 @@ class HospitalRepository {
       throw Exception('Cannot schedule appointments in the past');
     }
 
-    // Check doctor availability
+    // Check doctor availability (normalize to 3-letter lowercase codes)
     final appointmentDay = appointment.dateTime.weekday;
-    if (!doctor.availableDays.contains(_weekdayToString(appointmentDay))) {
+    final req = _weekdayToCode(appointmentDay);
+    final normalizedDays = doctor.availableDays
+        .map((d) => d.toString().substring(0, 3).toLowerCase())
+        .toList();
+    if (!normalizedDays.contains(req)) {
       throw Exception(
           'Doctor is not available on ${_weekdayToString(appointmentDay)}');
     }
@@ -120,6 +151,7 @@ class HospitalRepository {
     }
 
     _appointments.add(appointment);
+    saveAppointments();
   }
 
   bool _hasConflictingAppointment(Appointment newAppointment) {
@@ -147,6 +179,12 @@ class HospitalRepository {
       'Sunday'
     ];
     return days[weekday - 1];
+  }
+
+  String _weekdayToCode(int weekday) {
+    // returns 'mon', 'tue', etc.
+    const codes = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    return codes[weekday - 1];
   }
 
   Appointment? getAppointmentById(String id) {
@@ -202,6 +240,7 @@ class HospitalRepository {
     }
 
     appointment.status = newStatus;
+    saveAppointments();
   }
 
   void completeAppointment(String id, String diagnosis, String prescription) {
@@ -214,6 +253,64 @@ class HospitalRepository {
     appointment.status = AppointmentStatus.completed;
     appointment.diagnosis = diagnosis;
     appointment.prescription = prescription;
+    saveAppointments();
+  }
+
+  // --- Persistence: save/load ---
+  void saveDoctors() {
+    final list = _doctors.map((d) => d.toJson()).toList();
+    File(_doctorsFile).writeAsStringSync(jsonEncode(list));
+  }
+
+  void savePatients() {
+    final list = _patients.map((p) => p.toJson()).toList();
+    File(_patientsFile).writeAsStringSync(jsonEncode(list));
+  }
+
+  void saveAppointments() {
+    final list = _appointments.map((a) => a.toJson()).toList();
+    File(_appointmentsFile).writeAsStringSync(jsonEncode(list));
+  }
+
+  void saveAll() {
+    saveDoctors();
+    savePatients();
+    saveAppointments();
+  }
+
+  void loadAll() {
+    // doctors
+    final dfile = File(_doctorsFile);
+    if (dfile.existsSync()) {
+      final content = dfile.readAsStringSync();
+      final list = jsonDecode(content) as List<dynamic>;
+      _doctors.clear();
+      for (final item in list) {
+        _doctors.add(Doctor.fromJson(item as Map<String, dynamic>));
+      }
+    }
+
+    // patients
+    final pfile = File(_patientsFile);
+    if (pfile.existsSync()) {
+      final content = pfile.readAsStringSync();
+      final list = jsonDecode(content) as List<dynamic>;
+      _patients.clear();
+      for (final item in list) {
+        _patients.add(Patient.fromJson(item as Map<String, dynamic>));
+      }
+    }
+
+    // appointments
+    final afile = File(_appointmentsFile);
+    if (afile.existsSync()) {
+      final content = afile.readAsStringSync();
+      final list = jsonDecode(content) as List<dynamic>;
+      _appointments.clear();
+      for (final item in list) {
+        _appointments.add(Appointment.fromJson(item as Map<String, dynamic>));
+      }
+    }
   }
 
   // --- Statistics ---
